@@ -135,6 +135,17 @@ def blit(frame, bmp, ox, oy, colf, W, H):
 
 # ---------------------------------------------------------------- output
 
+def save_webp(native, path, durations, scale=12):
+    """Animated WebP like UniHub's own share export: 67x5 scaled 12x (804x60), lossless,
+    one LED = one solid 12x12 block. Imports back into UniHub and plays in chat apps."""
+    try:
+        big = [im.resize((im.width * scale, im.height * scale), Image.NEAREST) for im in native]
+        big[0].save(path, save_all=True, append_images=big[1:], duration=list(durations),
+                    loop=0, lossless=True, quality=100, method=4)
+    except (OSError, ValueError, KeyError) as e:
+        print(f"note: WebP not written ({e}); install a Pillow build with WebP support", file=sys.stderr)
+
+
 def write_outputs(frames, W, H, out, fps, off_color, scale=12, durations=None):
     os.makedirs(os.path.dirname(os.path.abspath(out)) or ".", exist_ok=True)
     base = os.path.splitext(out)[0]
@@ -151,6 +162,7 @@ def write_outputs(frames, W, H, out, fps, off_color, scale=12, durations=None):
                     px[x, y] = f[y][x]
         native.append(im)
     save_gif(native, base + ".gif", dur)
+    save_webp(native, base + ".webp", dur)
 
     pad = scale
     pw, ph = W * scale + pad * 2, H * scale + pad * 2

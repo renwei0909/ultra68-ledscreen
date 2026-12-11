@@ -77,6 +77,7 @@ python ledscreen.py --write -o out/battle.gif scene ../examples/space_battle.sce
 |---|---|
 | `X.json` | 帧数据，`ultra68_write.py` 读这个文件 |
 | `X.unihub.json` | 可以导入官方 UniHub 的动画文件 |
+| `X.webp` | 分享用 WebP 动图（804×60，和 UniHub 自带的分享格式相同），能直接发到聊天软件，也能在 UniHub「导入分享动画 → WebP 动图」里导入 |
 | `X.gif` | 67×5 原生分辨率 GIF |
 | `X_preview.gif` / `X_preview.png` | 仿真 LED 效果预览 |
 
@@ -110,7 +111,7 @@ A Claude Code skill (plus standalone Python CLI) for the **Dareu Ultra68** keybo
 
 - Generate scrolling/static/blinking text (built-in 3×5 font), ASCII pixel art and frame animations, image/GIF conversion, and procedural effects (spectrum, rain, sparkle, wave, progress, heartbeat, breath).
 - **Declarative scenes**: describe layered animations in JSON (sprites, motion paths, auto-aiming guns, hit points, particle explosions, screen flashes, text). The renderer simulates the interactions, so an AI can build complex animations without writing code.
-- Write animations **directly to the screen over USB HID**, no browser needed, or export UniHub-compatible `gmkb-dot-matrix-animation` JSON.
+- Write animations **directly to the screen over USB HID**, no browser needed, or export UniHub-compatible `gmkb-dot-matrix-animation` JSON and a shareable 804×60 animated WebP (the same format as UniHub's own share export, importable back into UniHub).
 - Install: `pip install pillow hidapi`, then add this repo as a Claude Code plugin marketplace or copy `skills/ultra68-ledscreen` into `~/.claude/skills/`.
 - Protocol notes: [docs/protocol.md](docs/protocol.md).
 
