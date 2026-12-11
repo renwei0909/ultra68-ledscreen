@@ -166,7 +166,8 @@ def write_outputs(frames, W, H, out, fps, off_color, scale=12, durations=None):
                 if c is not None:
                     glow = tuple(int(v * 0.35) for v in c)
                     d.ellipse([cx - r * 1.5, cy - r * 1.5, cx + r * 1.5, cy + r * 1.5], fill=glow)
-                d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=c if c is not None else off)
+                d.ellipse([cx - r, cy - r, cx + r, cy + r],
+                          fill=tuple(max(c[i], off[i]) for i in range(3)) if c is not None else off)
         prev.append(im)
     save_gif(prev, base + "_preview.gif", dur)
 
@@ -420,6 +421,40 @@ def cmd_effect(a, W, H):
     return frames
 
 
+def cmd_sheet(a):
+    """LED-style contact sheet of chosen moments, labelled with their time in ms."""
+    with open(a.file, encoding="utf-8") as fh:
+        j = json.load(fh)
+    W, H, fr, du = j["width"], j["height"], j["frames"], j["durations_ms"]
+    starts, acc = [], 0
+    for d in du:
+        starts.append(acc)
+        acc += d
+    if a.at:
+        times = [int(x) for x in a.at.split(",")]
+    else:
+        step = a.every or max(1, acc // 12)
+        times = list(range(0, acc, step))
+    sc, pad, lab = a.scale, a.scale, 60
+    pw, ph = W * sc + pad * 2, H * sc + pad * 2
+    sheet = Image.new("RGB", (pw + lab, ph * len(times)), (30, 30, 30))
+    d = ImageDraw.Draw(sheet)
+    off = hex2rgb("#1a1a1a")
+    for k, tm in enumerate(times):
+        idx = max(i for i, s0 in enumerate(starts) if s0 <= max(0, min(tm, acc - 1)))
+        f, y0 = fr[idx], k * ph
+        d.text((4, y0 + ph // 2 - 6), f"{tm}ms", fill=(255, 220, 0))
+        for y in range(H):
+            for x in range(W):
+                c = tuple(max(v, off[i]) for i, v in enumerate(hex2rgb(f[y][x]))) if f[y][x] else off
+                cx, cy = lab + pad + x * sc + sc / 2, y0 + pad + y * sc + sc / 2
+                r = sc * 0.38
+                d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=c)
+    out = a.out if a.out != "ultra68_design.gif" else os.path.splitext(a.file)[0] + "_sheet.png"
+    sheet.save(out)
+    print(json.dumps({"sheet": out, "times_ms": times, "total_ms": acc}))
+
+
 def cmd_info(cfg):
     print(json.dumps({"config_file": CONFIG_PATH, **cfg,
                       "glyphs": "".join(sorted(FONT))}, ensure_ascii=False, indent=2))
@@ -481,6 +516,10 @@ def main():
     e.add_argument("--seed", type=int, default=1)
     colour_args(e)
 
+    sh = sub.add_parser("sheet", help="contact sheet of an existing frames .json at chosen times")
+    sh.add_argument("file", help="the X.json written next to a generated GIF")
+    sh.add_argument("--at", help="comma separated times in ms, e.g. 4800,5000,7400")
+    sh.add_argument("--every", type=int, help="sample every N ms instead")
     sc = sub.add_parser("scene", help="render a declarative scene JSON (layers, sprites, guns, bursts, text)")
     sc.add_argument("file")
     sub.add_parser("info", help="show screen config and available glyphs")
@@ -488,6 +527,8 @@ def main():
     a = p.parse_args()
     if a.cmd == "info":
         return cmd_info(cfg)
+    if a.cmd == "sheet":
+        return cmd_sheet(a)
     if hasattr(a, "colors") and not a.colors:
         a.colors = ["#ff3030"] if a.cmd == "effect" and a.name == "heartbeat" else ["#00e5ff"]
     W, H = a.width, a.height

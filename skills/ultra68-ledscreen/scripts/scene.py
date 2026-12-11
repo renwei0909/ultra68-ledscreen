@@ -22,12 +22,15 @@ DEFAULT_PAL = {"#": "#ffffff", "W": "#ffffff", "R": "#ff2020", "G": "#20ff40", "
 LAYER_KEYS = {
     "starfield": {"count", "speed", "color", "start", "end", "seed", "blend"},
     "sprite": {"id", "sprite", "color", "palette", "start", "end", "x", "y", "path", "ease", "wobble",
-               "track", "hp", "die_at", "explosion", "death_flash", "blink", "blend"},
+               "track", "hp", "die_at", "explosion", "death_flash", "blink", "blink_start", "blink_end",
+               "blink_count", "collide", "follow", "flash_at", "flash_ms", "blend"},
     "gun": {"shooter", "muzzle", "targets", "start", "end", "every", "speed", "color", "trail",
-            "damage", "blend"},
+            "damage", "style", "beam_ms", "blend"},
     "text": {"text", "start", "end", "x", "y", "path", "ease", "color", "colors", "color_mode",
-             "reveal", "reveal_ms", "blink", "sparkle", "spacing", "blend"},
+             "reveal", "reveal_ms", "blink", "blink_start", "blink_end", "blink_count", "sparkle", "spacing",
+             "blend"},
     "rect": {"x", "y", "w", "h", "color", "start", "end", "blend"},
+    "scroll": {"pattern", "palette", "color", "y", "speed", "direction", "start", "end", "blend"},
     "burst": {"t", "x", "y", "at", "colors", "count", "speed", "life", "seed"},
     "flash": {"t", "duration", "color", "strength"},
     "effect": {"name", "start", "end", "color_mode", "colors", "period", "seed", "blend"},
@@ -84,6 +87,15 @@ def static_or_path(L, where, default_ease="linear"):
         return Path(L["path"], L.get("ease", default_ease), where, L.get("x", 0), L.get("y", 0))
     x, y = L.get("x", 0), L.get("y", 0)
     return Path([{"t": 0, "x": x if isinstance(x, (int, float)) else 0, "y": y}], "linear", where)
+
+def blink_off(L, t, default_start):
+    """True while a blinking layer is in its 'off' half. Blinks start 'on'."""
+    bl = L.get("blink")
+    if not bl:
+        return False
+    bs = L.get("blink_start", default_start)
+    be = L.get("blink_end", bs + (2 * L["blink_count"] - 1) * bl if L.get("blink_count") else float("inf"))
+    return bs <= t < be and int((t - bs) // bl) % 2 == 1
 
 # ---------------------------------------------------------------- drawing helpers
 
@@ -167,7 +179,7 @@ def render(scene, W=67, H=5):
             pal = {k: rgb(v, where) for k, v in pal.items()}
             path = static_or_path(L, where)
             sprites[sid] = {"L": L, "d": d, "pal": pal, "path": path, "where": where, "idx": i,
-                            "hp": L.get("hp", 1), "alive": True, "hit_until": -1,
+                            "hp": L.get("hp", 1), "alive": True, "hit_until": -1, "flash_from": 0, "flash_until": -1,
                             "start": L.get("start", 0), "end": L.get("end", float("inf")),
                             "x": path.at(0)[0], "y": path.at(0)[1], "ty": None}
             L["_id"] = sid
@@ -196,7 +208,13 @@ def render(scene, W=67, H=5):
     for g in guns:
         if g["L"].get("shooter") not in sprites:
             raise SceneError(f"{g['where']}: shooter {g['L'].get('shooter')!r} is not a sprite id")
+    hits_done = set()
+    events = []
+    beams = []
     for sid, s in sprites.items():
+        co = s["L"].get("collide")
+        if co is not None and not isinstance(co, dict):
+            raise SceneError(f"{s['where']}: collide must be an object like {{\"with\": \"all\"}}")
         tr = s["L"].get("track")
         if tr and not isinstance(tr, dict):
             raise SceneError(f"{s['where']}: track must be an object like {{\"targets\": \"all\", \"speed\": 12}}")
@@ -225,6 +243,7 @@ def render(scene, W=67, H=5):
 
     def kill(s, t):
         s["alive"] = False
+        events.append((int(t), "destroyed", s["L"]["_id"]))
         ex = s["L"].get("explosion", {})
         cols = [rgb(c, s["where"]) for c in ex["colors"]] if "colors" in ex else \
             list({v for k, v in s["pal"].items() if any(k in row for row in s["d"]["frames"][0])}) + [(255, 220, 60)]
@@ -234,15 +253,35 @@ def render(scene, W=67, H=5):
         if s["L"].get("death_flash"):
             flashes.append((t, s["L"]["death_flash"], (255, 240, 220), 0.8))
 
+    def hit(tg, dmg, t, x, y, col):
+        tg["hp"] -= dmg
+        tg["hit_until"] = t + 100
+        events.append((int(t), "hit", tg["L"]["_id"]))
+        boom(x, y, [col, (255, 255, 255)], 3, 10, 200)
+        if tg["hp"] <= 0:
+            kill(tg, t)
+
+    for sid, s in sprites.items():
+        fo = s["L"].get("follow")
+        if fo is not None and (not isinstance(fo, dict) or fo.get("id") not in sprites):
+            raise SceneError(f"{s['where']}: follow needs an existing sprite id, e.g. {{\"id\": \"claw\", \"dx\": 1, \"dy\": 1}}")
+    order = sorted(sprites.values(), key=lambda s: 1 if s["L"].get("follow") else 0)
+
     frames = []
     for fi in range(n):
         t = fi * dt
         sec = dt / 1000.0
 
-        # 1. sprite motion
-        for s in sprites.values():
+        # 1. sprite motion (followers last, so they see their leader's new position)
+        for s in order:
             L = s["L"]
             x, y = s["path"].at(t)
+            fo = L.get("follow")
+            if fo and fo.get("start", 0) <= t < fo.get("end", float("inf")):
+                ld = sprites[fo["id"]]
+                x, y = ld["x"] + fo.get("dx", 0), ld["y"] + fo.get("dy", 0)
+                s["x"], s["y"] = x, y
+                continue
             if L.get("track") and visible(s, t):
                 tr = L["track"]
                 tg = [o for o in targets_of(tr.get("targets", "all"), L["_id"]) if visible(o, t)
@@ -262,11 +301,40 @@ def render(scene, W=67, H=5):
                 y += wb.get("y", 0) * math.sin(ph + math.pi / 2)
             s["x"], s["y"] = x, y
 
+        # 1a. scripted white flashes
+        for s in sprites.values():
+            for ft in s["L"].get("flash_at", []):
+                if t <= ft < t + dt:
+                    s["flash_from"], s["flash_until"] = ft, ft + s["L"].get("flash_ms", 300)
+                    events.append((int(ft), "flash", s["L"]["_id"]))
+
         # 1b. forced deaths keep the story on schedule
         for s in sprites.values():
             da = s["L"].get("die_at")
             if da is not None and s["alive"] and da < t + dt and s["start"] <= t:
                 kill(s, t)
+
+        # 1c. sprite-to-sprite collisions
+        for s in sprites.values():
+            co = s["L"].get("collide")
+            if not co or not visible(s, t):
+                continue
+            bx, by = math.floor(s["x"] + 0.5), math.floor(s["y"] + 0.5)
+            for o in targets_of(co.get("with", "all"), s["L"]["_id"]):
+                key = (s["L"]["_id"], o["L"]["_id"])
+                if key in hits_done or not visible(o, t):
+                    continue
+                ox, oy = math.floor(o["x"] + 0.5), math.floor(o["y"] + 0.5)
+                if bx < ox + o["d"]["w"] and ox < bx + s["d"]["w"] and by < oy + o["d"]["h"] and oy < by + s["d"]["h"]:
+                    hits_done.add(key)
+                    events.append((int(t), "collide", f"{key[0]}->{key[1]}"))
+                    for who, act in ((s, co.get("self", "flash")), (o, co.get("other", "die"))):
+                        if act == "die":
+                            kill(who, t)
+                        elif act == "flash":
+                            who["flash_from"], who["flash_until"] = t, t + co.get("flash_ms", 600)
+                    if co.get("screen_flash"):
+                        flashes.append((t, co["screen_flash"], rgb(co.get("flash_color", "#ff8040"), s["where"]), 0.5))
 
         # 2. scheduled bursts
         for b in bursts:
@@ -290,6 +358,13 @@ def render(scene, W=67, H=5):
                 continue
             g["last"] = t
             tgt = min(tg, key=lambda o: o["x"])
+            if L.get("style") == "beam":
+                cx, cy = centre(tgt)
+                c = rgb(L.get("color", "#ff2020"), g["where"])
+                beams.append({"x0": ox, "y0": oy, "x1": cx, "y1": cy, "until": t + L.get("beam_ms", 120),
+                              "c": c, "layer": g})
+                hit(tgt, L.get("damage", 1), t, cx, cy, c)
+                continue
             shots.append({"x": ox, "y": oy, "tgt": tgt, "v": L.get("speed", 45),
                           "c": rgb(L.get("color", "#ffdc28"), g["where"]), "trail": L.get("trail", 2),
                           "dmg": L.get("damage", 1), "hist": [], "dir": (1.0, 0.0), "layer": g})
@@ -305,11 +380,7 @@ def render(scene, W=67, H=5):
                 dist = math.hypot(dx, dy)
                 if dist <= step + 0.5 or (tg["x"] - 0.5 <= s["x"] + step <= tg["x"] + tg["d"]["w"] - 0.5
                                           and tg["y"] - 0.5 <= s["y"] <= tg["y"] + tg["d"]["h"] - 0.5):
-                    tg["hp"] -= s["dmg"]
-                    tg["hit_until"] = t + 100
-                    boom(s["x"] + step, s["y"], [s["c"], (255, 255, 255)], 3, 10, 200)
-                    if tg["hp"] <= 0:
-                        kill(tg, t)
+                    hit(tg, s["dmg"], t, s["x"] + step, s["y"], s["c"])
                     shots.remove(s)
                     continue
                 s["dir"] = (dx / dist, dy / dist) if dist else (1.0, 0.0)
@@ -349,18 +420,17 @@ def render(scene, W=67, H=5):
                 s = sprites[L["_id"]]
                 if not visible(s, t):
                     continue
-                bl = L.get("blink")
-                if bl and int(t // bl) % 2:
+                if blink_off(L, t, s["start"]):
                     continue
                 d = s["d"]
                 fr = d["frames"][int(t // d["frame_ms"]) % len(d["frames"])]
-                hit = t < s["hit_until"]
+                white = t < s["hit_until"] or (t < s["flash_until"] and int((t - s["flash_from"]) // 100) % 2 == 0)
                 bx, by = math.floor(s["x"] + 0.5), math.floor(s["y"] + 0.5)
                 for r, row in enumerate(fr):
                     for c, ch in enumerate(row):
                         if ch in ". ":
                             continue
-                        col = (255, 255, 255) if hit else s["pal"].get(ch)
+                        col = (255, 255, 255) if white else s["pal"].get(ch)
                         if col is None:
                             raise SceneError(f"{s['where']}: char {ch!r} has no palette colour")
                         cv.put(bx + c, by + r, col, blend)
@@ -370,6 +440,32 @@ def render(scene, W=67, H=5):
                         for k, (hx, hy) in enumerate(s["hist"]):
                             cv.put(hx, hy, s["c"], "add", 0.5 / (k + 1))
                         cv.put(s["x"], s["y"], s["c"], "over")
+                for bm in beams:
+                    if bm["layer"]["L"] is L and t < bm["until"]:
+                        steps = int(max(abs(bm["x1"] - bm["x0"]), abs(bm["y1"] - bm["y0"]))) + 1
+                        for k in range(steps + 1):
+                            u = k / steps
+                            cv.put(bm["x0"] + (bm["x1"] - bm["x0"]) * u, bm["y0"] + (bm["y1"] - bm["y0"]) * u,
+                                   bm["c"], "over")
+            elif typ == "scroll" and on:
+                pat = L.get("pattern", "###...")
+                rows = [pat] if isinstance(pat, str) else pat
+                pal = dict(DEFAULT_PAL)
+                pal.update(L.get("palette", {}))
+                if "color" in L:
+                    pal["#"] = L["color"]
+                n_ = max(len(r) for r in rows)
+                off = L.get("speed", 20) * (t - L.get("start", 0)) / 1000.0
+                if L.get("direction", "left") == "right":
+                    off = -off
+                for r, row in enumerate(rows):
+                    row = row.ljust(n_, ".")
+                    for xx in range(W):
+                        ch = row[int(math.floor(xx + off)) % n_]
+                        if ch not in ". ":
+                            if ch not in pal:
+                                raise SceneError(f"layers[{i}]: char {ch!r} has no palette colour")
+                            cv.put(xx, L.get("y", 0) + r, rgb(pal[ch], f"layers[{i}]"), blend)
             elif typ == "rect" and on:
                 c = rgb(L.get("color", "#ffffff"), f"layers[{i}]")
                 for yy in range(int(L.get("y", 0)), int(L.get("y", 0) + L.get("h", 1))):
@@ -384,8 +480,7 @@ def render(scene, W=67, H=5):
                             if ef[k][yy][xx] is not None:
                                 cv.put(xx, yy, ef[k][yy][xx], blend)
             elif typ == "text" and on:
-                bl = L.get("blink")
-                if bl and int((t - L.get("start", 0)) // bl) % 2:
+                if blink_off(L, t, L.get("start", 0)):
                     continue
                 bmp = ls.text_bitmap(L.get("text", ""), L.get("spacing", 1))
                 tw = len(bmp[0]) if bmp[0] else 0
@@ -434,6 +529,7 @@ def render(scene, W=67, H=5):
                     for xx in range(W):
                         cv.put(xx, yy, fc, "add", a)
         frames.append(cv.px)
+    render.events = sorted(events)
     return frames, [int(round(dt))] * len(frames), fps
 
 
@@ -448,6 +544,9 @@ def cmd_scene(a, W, H):
     except SceneError as e:
         sys.exit(f"scene error: {e}")
     a.fps = fps
+    ev = getattr(render, "events", [])
+    if ev:
+        print(json.dumps({"events": [f"{t}ms {k} {who}" for t, k, who in ev[:80]]}, ensure_ascii=False))
     if len(frames) > 255:
         print(f"[warn] {len(frames)} frames; the screen is only verified up to 255. "
               f"Lower 'fps' or 'duration'.", file=sys.stderr)

@@ -1,0 +1,42 @@
+{
+  "duration": 10500,
+  "fps": 20,
+  "sprites": {
+    "car":    {"art": ["RRRY"], "palette": {"Y": "#fff4b0"}},
+    "block":  {"art": ["##"]},
+    "finish": {"art": ["#.", ".#", "#.", ".#", "#."]}
+  },
+  "layers": [
+    {"type": "scroll", "y": 0, "pattern": "###.....", "color": "#707070", "speed": 40, "end": 8200},
+    {"type": "scroll", "y": 4, "pattern": "###.....", "color": "#707070", "speed": 40, "end": 8200},
+
+    {"type": "sprite", "id": "o1", "sprite": "block", "color": "#20ff40",
+     "path": [{"t": 300, "x": 68, "y": 2}, {"t": 2100, "x": -4}]},
+    {"type": "sprite", "id": "o2", "sprite": "block", "color": "#9040ff",
+     "path": [{"t": 1300, "x": 68, "y": 1}, {"t": 3100, "x": -4}]},
+    {"type": "sprite", "id": "o3", "sprite": "block", "color": "#00e5ff",
+     "path": [{"t": 2400, "x": 68, "y": 3}, {"t": 4200, "x": -4}]},
+    {"type": "sprite", "id": "o4", "sprite": "block", "color": "#ff8000",
+     "path": [{"t": 3600, "x": 68, "y": 2}, {"t": 5400, "x": -4}]},
+    {"type": "sprite", "id": "o5", "sprite": "block", "color": "#ff30d0",
+     "path": [{"t": 5000, "x": 68, "y": 2}, {"t": 6800, "x": -4}]},
+
+    {"type": "sprite", "id": "finish", "sprite": "finish",
+     "path": [{"t": 6000, "x": 68, "y": 0}, {"t": 7500, "x": 8}, {"t": 8200, "x": -4}]},
+
+    {"type": "sprite", "id": "car", "sprite": "car", "end": 8300, "ease": "smooth",
+     "path": [{"t": 0, "x": 8, "y": 2}, {"t": 1150, "y": 2}, {"t": 1450, "y": 1},
+              {"t": 2150, "y": 1}, {"t": 2550, "y": 3}, {"t": 3300, "y": 3}, {"t": 3550, "y": 2},
+              {"t": 5800, "y": 2}, {"t": 6050, "y": 1}, {"t": 7400, "x": 8}, {"t": 8300, "x": 70}],
+     "collide": {"with": ["o1", "o2", "o3", "o4", "o5"], "self": "flash", "other": "die",
+                 "flash_ms": 600, "screen_flash": 250}},
+
+    {"type": "burst", "colors": ["#ff3030", "#ffd000", "#00e5ff", "#ff30d0", "#20ff40"],
+     "count": 14, "speed": 16, "life": 700,
+     "at": [{"t": 8100, "x": 12, "y": 2}, {"t": 8400, "x": 56, "y": 1},
+            {"t": 8700, "x": 18, "y": 1}, {"t": 9000, "x": 60, "y": 3}]},
+
+    {"type": "text", "text": "WIN!", "start": 9000, "color": "#ffc000",
+     "reveal": "center", "reveal_ms": 400, "sparkle": 0.3}
+  ]
+}

@@ -38,6 +38,7 @@ python scripts/ledscreen.py [--width W --height H --fps N --scale S] [--write [-
 - `image pic.png|gif`：图片或 GIF 缩放到屏幕尺寸。`--fit contain|cover|stretch`，`--threshold 0-255`，`--mono "#hex"`（单色化），`--invert`。
 - `effect NAME`：程序化灯效：`spectrum`（频谱）、`rain`（雨滴）、`sparkle`（星闪）、`wave`（正弦波，可配 `--period`）、`progress`（进度条）、`heartbeat`（心电图）、`breath`（呼吸）。可配 `--frames`、`--seed`。
 - `scene file.json`：**复杂动画用这个**。用 JSON 描述多图层场景，包括精灵、运动路径、自动瞄准射击、命中/血量/爆炸、闪屏和文字，由 skill 负责模拟和渲染，不需要写代码。格式见下文「场景描述格式」。
+- `sheet X.json --at 4800,5000,7400`（或 `--every 500`）：把已生成的帧文件，按指定时刻拼成 LED 效果的检查图 `X_sheet.png`。**检查关键时刻（碰撞、爆炸、文字出现）一定要用这个**，`_preview.png` 只是均匀抽 8 帧，很容易漏掉。
 - `info`：显示当前尺寸配置和可用字形。
 
 颜色参数（text、effect 可用）：`--color "#hex"`（写两次就是渐变的起点和终点），`--color-mode solid|rainbow|gradient|cycle|random`。
@@ -61,12 +62,15 @@ YYY..
 
 ### 场景描述格式（`scene`）
 
-只要需求里有**多个元素同时出现、东西在移动、或者有互动（射击、爆炸）**，就用场景，不要逐帧手画，也不要自己写程序。完整示例见 `examples/space_battle.scene.json`（星空、飞船追踪瞄准、8 只怪物、Boss 战、闪屏、彩虹文字）。
+只要需求里有**多个元素同时出现、东西在移动、或者有互动（射击、爆炸）**，就用场景，不要逐帧手画，也不要自己写程序。完整示例：
+- `examples/space_battle.scene.json`：星空、飞船追踪瞄准、8 只怪物、Boss 战、闪屏、彩虹文字。
+- `examples/race.scene.json`：滚动路标线、三车道变道躲障碍、真实碰撞（车闪烁、障碍爆炸）、黑白格终点线、烟花、WIN!。
+- `examples/factory.scene.json`：滚动传送带、机械爪抓起货物并带走（`follow`）、被抓时闪白（`flash_at`）、激光光束击碎坏货物（`style: beam`）、DONE 闪三次（`blink_count`）。
 
 ```jsonc
 {
   "duration": 12000,            // 总时长 ms（必填）。帧数 = duration/1000*fps，不要超过 255
-  "fps": 20,                    // 默认 20（每帧 50 ms）
+  "fps": 20,                    // 场景默认 20（每帧 50 ms），会覆盖 screen.json 里的 fps
   "background": "#000000",      // 可选，默认不亮
   "seed": 1,                    // 随机种子（粒子、闪光）
   "sprites": {                  // 可复用的像素图案，写法同 ASCII 像素画
@@ -77,33 +81,47 @@ YYY..
 }
 ```
 
+文件路径：命令里的 `-o` 和输入文件路径，都相对于**当前工作目录**，不是脚本所在目录。最简单的做法是先 `cd` 到输出目录，再用绝对路径调用脚本。
+
 坐标：x 取 0–66，从左到右；y 取 0–4，从上到下；精灵按左上角定位。时间都是**整个场景的绝对毫秒数**。坐标可以是小数，也可以在屏幕外（比如 x=68 表示从右边飞进来）。
+
+- **`path` 关键帧**：`{t,x,y}` 中省略的 x 或 y，会沿用上一个关键帧的值，所以只改车道时写 `{"t":1450,"y":1}` 就行。第一个关键帧之前停在起点，最后一个之后停在终点。
+- **`ease`**：`linear` 匀速；`smooth` 两头慢、中间快，适合变道；`step` 保持上一个值，到下一个关键帧时瞬间跳过去。
+- **颜色**：LED 屏上「黑」就是不亮。像素画里用 `.` 表示，比如黑白格就写 `#.` 交错。
+- **帧数**：帧数 = 时长(秒) × fps。10 秒 × 20 fps = 200 帧，上限 255，所以 20 fps 下最长大约 12 秒，更长就降低 fps。
 
 | type | 用途 | 主要字段 |
 |---|---|---|
 | `starfield` | 向左飘的星空 | `count` `speed:[慢,快]`（像素/秒） `color` `start` `end` |
-| `sprite` | 一个精灵实例 | `id` `sprite` `color`（替换 `#` 的颜色） `palette` `start` `end` `x` `y` 或 `path:[{t,x,y}]` `ease: linear/smooth/step` `wobble:{x,y,period}` `track:{targets,speed}` `hp` `die_at` `explosion:{colors,count,speed,life}` `death_flash`（ms） `blink`（ms） |
-| `gun` | 自动射击 | `shooter`（精灵 id） `targets`（`"all"` 或 id 列表） `start` `end` `every`（ms） `speed`（像素/秒） `color` `trail` `damage` `muzzle:[dx,dy]` |
-| `text` | 文字 | `text` `start` `end` `x`（数字或 `center`/`left`/`right`） `y` 或 `path` `color` `colors` `color_mode: solid/rainbow/gradient/cycle` `reveal: none/left/right/center` `reveal_ms` `blink` `sparkle`（0–1） |
+| `sprite` | 一个精灵实例 | `id` `sprite` `color`（替换 `#` 的颜色） `palette` `start` `end` `x` `y` 或 `path:[{t,x,y}]` `ease: linear/smooth/step` `wobble:{x,y,period}` `track:{targets,speed}` `hp` `die_at` `explosion:{colors,count,speed,life}` `death_flash`（ms） `blink`（ms） `blink_start` `blink_end` `blink_count` `collide:{with,self,other,flash_ms,screen_flash,flash_color}` `follow:{id,dx,dy,start,end}` `flash_at:[ms,...]` `flash_ms` |
+| `gun` | 自动射击（只向右，也就是 +x 方向） | `shooter`（精灵 id） `targets`（`"all"` 或 id 列表） `start` `end` `every`（ms） `damage` `color` `muzzle:[dx,dy]`（相对射手左上角，默认是射手右边缘的中间）；子弹模式：`speed`（像素/秒） `trail`（子弹后面拖几个渐暗的像素，默认 2）；光束模式：`style: "beam"` `beam_ms`（光束显示多久，默认 120） |
+| `text` | 文字 | `text` `start` `end` `x`（数字或 `center`/`left`/`right`） `y` 或 `path` `color` `colors` `color_mode: solid/rainbow/gradient/cycle` `reveal: none/left/right/center` `reveal_ms` `blink` `blink_start` `blink_end` `blink_count` `sparkle`（0–1） |
 | `burst` | 定时爆炸的粒子 | `t` `x` `y`，或者 `at:[{t,x,y},...]`；`colors` `count` `speed` `life` |
 | `flash` | 全屏闪光 | `t` `duration` `color` `strength`（0–1） |
+| `scroll` | 循环滚动的图案（路标线、传送带、背景） | `pattern`（字符串，或多行字符串的列表） `y` `speed`（像素/秒，和精灵的速度单位相同；货物要随传送带一起走，就用同样的速度） `direction: left`（默认）/`right` `color` `palette` `start` `end` |
 | `rect` | 实心矩形 | `x` `y` `w` `h` `color` `start` `end` |
 | `effect` | 叠加预设灯效 | `name`（spectrum/rain/sparkle/wave/progress/heartbeat/breath） `start` `end` `color_mode` `colors` |
 
 所有图层都可以设 `blend: "over"`（默认，覆盖）或 `"add"`（叠加发光；星空默认用 add）。
 
 互动规则（由渲染器模拟）：
-- `gun` 每隔 `every` 毫秒，朝最近一个可见、并且在射手前方的目标开一枪。子弹会**自动追踪**目标，目标活着就一定能打中。
+- `gun` 每隔 `every` 毫秒，朝最近一个可见、并且在射手右边（x 比枪口大）的目标开一枪。子弹会**自动追踪**目标，目标活着就一定能打中；`style: "beam"` 是激光光束：从枪口画一条直线到目标，当场命中。目前只能向右射击，所以射手要放在目标的左边。
 - 每次命中，目标 `hp` 减 `damage`，精灵闪一下白光；`hp` 减到 0 就爆炸消失（爆炸颜色默认取精灵自己的颜色）；如果设了 `death_flash`，还会全屏闪一下。
 - `die_at`：到这个时间如果目标还活着，就强制爆炸。**剧情要求某个东西必须在某个时间点死掉时（比如 Boss），一定要设这个字段**，因为命中次数很难精确预估。
 - `track`：精灵会在 y 方向上自动对准最近的目标，x 方向仍然按 `path` 走。
+- `collide`（写在会撞的那个精灵上）：和 `with` 里列出的精灵（或 `"all"`）的**外框矩形**（像素画的整个宽×高，`.` 也算在内）在格子上重叠时触发，每一对只触发一次。`self` 和 `other` 分别决定自己和对方的结果：`"flash"`（白光闪烁 `flash_ms` 毫秒，默认 600）、`"die"`（爆炸消失）或 `"none"`。默认自己闪、对方爆炸。`screen_flash`（ms）会再加一次全屏闪光，颜色由 `flash_color` 指定，默认橙色。只要两个精灵真的走到同一格就会撞上，不用自己算时间；想让它躲开，就让 `path` 在相遇之前换行。
+- `blink`（精灵和文字都能用）：按 `blink` 毫秒的间隔先亮后灭，从 `blink_start` 开始（默认是该图层的 `start`），到 `blink_end` 结束（默认一直闪）。`blink_count: 3` 表示「闪 3 次后常亮」。间隔最好是帧时长（默认 50 ms）的整数倍，比如 100、150、200、300。
+- `follow: {"id": "claw", "dx": 1, "dy": 2, "start": 4200}`：从 `start` 开始，这个精灵的位置 = 被跟随精灵的位置 + (dx, dy)，在这之前仍然按自己的 `path` 走。用于抓起、搭载、挂件等「跟着另一个东西走」的效果，不用手动对齐两条路径。
+- `flash_at: [4200]`：在指定时刻让精灵闪白光，持续 `flash_ms`（默认 300）。适合「被抓住、被选中时闪一下」这类有剧本的事件。
+- 粒子（爆炸、`burst`）始终画在所有图层的最上面。它们在水平方向扩散约 `speed × life/1000` 像素，垂直方向只有水平的一半左右；放在文字附近的烟花要和文字错开位置或时间。
 - 没写 `end` 的精灵会一直停在路径终点，飞出屏幕就看不见了。
 
 写场景时的建议：
 - 5 行高的精灵最多 3×3（小怪）或 7×5（Boss）。
 - 怪物错开出场时间和所在行（y），画面才热闹。
 - 剧情分几段，用 `start`/`end` 和 `die_at` 卡住时间。结尾留 2 秒左右给文字。
-- 先渲染，**看 `_preview.png`**；有问题再生成一张按时间抽帧的拼图，检查关键时刻。
+- 先渲染、看 `_preview.png`。渲染时会先输出一行 `{"events": [...]}`，列出碰撞、命中、摧毁、闪光各自发生的时刻。**把这些时刻交给 `sheet --at` 生成检查图**，确认碰撞、爆炸、文字都在预期的时间和位置。`sheet` 默认输出 `X_sheet.png`，每次都会覆盖；想保留多张，就在 `sheet` 前面加全局参数 `-o 名字.png`（例如 `ledscreen.py -o grab.png sheet X.json --at 4200`）。
+- 生成的 `X.json` 格式是：`{width, height, fps, durations_ms:[...], frames:[帧][行y][列x] = "#rrggbb" 或 null}`。
 
 ### 直接写入灯屏：`scripts/ultra68_write.py`
 

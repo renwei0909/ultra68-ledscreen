@@ -1,0 +1,38 @@
+{
+  "duration": 10000,
+  "fps": 20,
+  "sprites": {
+    "box":    {"art": ["##", "##"]},
+    "broken": {"art": ["#X", "X#"], "palette": {"X": "#601010"}},
+    "claw":   {"art": [".##.", "####", "#..#"]},
+    "turret": {"art": ["#.", "##"]}
+  },
+  "layers": [
+    {"type": "scroll", "y": 4, "pattern": "##..", "color": "#606060", "speed": 15},
+
+    {"type": "sprite", "id": "turret", "sprite": "turret", "color": "#8080ff", "x": 0, "y": 0, "end": 5800},
+
+    {"type": "sprite", "id": "cyan", "sprite": "box", "color": "#00e5ff",
+     "path": [{"t": 0, "x": 67, "y": 2}, {"t": 4667, "x": -3}]},
+    {"type": "sprite", "id": "red", "sprite": "broken", "color": "#ff2020", "hp": 2, "die_at": 5300,
+     "path": [{"t": 800, "x": 67, "y": 2}, {"t": 5467, "x": -3}],
+     "explosion": {"colors": ["#ff2020", "#ff8000", "#ffd000"], "count": 12, "speed": 14, "life": 500}},
+    {"type": "sprite", "id": "orange", "sprite": "box", "color": "#ff8000",
+     "path": [{"t": 1500, "x": 67, "y": 2}, {"t": 6167, "x": -3}]},
+    {"type": "sprite", "id": "gold", "sprite": "box", "color": "#ffc000",
+     "path": [{"t": 2200, "x": 67, "y": 2}, {"t": 4200, "x": 37}],
+     "follow": {"id": "claw", "dx": 1, "dy": 2, "start": 4200},
+     "flash_at": [4200], "flash_ms": 300},
+    {"type": "sprite", "id": "magenta", "sprite": "box", "color": "#ff30d0",
+     "path": [{"t": 3000, "x": 67, "y": 2}, {"t": 7667, "x": -3}]},
+
+    {"type": "sprite", "id": "claw", "sprite": "claw", "color": "#c0c0c0",
+     "path": [{"t": 2400, "x": 70, "y": -1}, {"t": 4000, "x": 39}, {"t": 4200, "x": 36, "y": 0},
+              {"t": 4600, "y": -1}, {"t": 6000, "x": 69}]},
+
+    {"type": "gun", "shooter": "turret", "targets": ["red"], "style": "beam", "start": 4500, "end": 5300,
+     "every": 250, "beam_ms": 150, "color": "#ff3030", "muzzle": [2, 1]},
+
+    {"type": "text", "text": "DONE", "start": 7900, "color": "#20ff40", "blink": 300, "blink_count": 3}
+  ]
+}
