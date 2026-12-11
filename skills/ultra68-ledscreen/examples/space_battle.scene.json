@@ -1,0 +1,46 @@
+{
+  "duration": 12000,
+  "fps": 20,
+  "sprites": {
+    "ship":    {"art": ["#..", "##W", "#.."], "palette": {"#": "#00dcff"}},
+    "invader": {"frames": [[".#.", "###", "#.#"], [".#.", "###", ".#."]], "frame_ms": 200},
+    "boss":    {"art": ["..###..", ".#####.", "##E#E##", "#######", ".#.#.#."],
+                "palette": {"#": "#c800ff", "E": "#ff2020"}}
+  },
+  "layers": [
+    {"type": "starfield", "count": 11, "speed": [2, 9], "color": "#7080b0", "end": 10500},
+
+    {"type": "sprite", "id": "e1", "sprite": "invader", "color": "#3cff5a", "start": 300,
+     "path": [{"t": 300, "x": 67, "y": 0}, {"t": 6000, "x": 5, "y": 0}]},
+    {"type": "sprite", "id": "e2", "sprite": "invader", "color": "#ff3cc8", "start": 800,
+     "path": [{"t": 800, "x": 67, "y": 2}, {"t": 6500, "x": 5, "y": 2}], "wobble": {"y": 0, "x": 1, "period": 900}},
+    {"type": "sprite", "id": "e3", "sprite": "invader", "color": "#ffa000", "start": 1300,
+     "path": [{"t": 1300, "x": 67, "y": 1}, {"t": 7000, "x": 5, "y": 1}]},
+    {"type": "sprite", "id": "e4", "sprite": "invader", "color": "#7878ff", "start": 1800,
+     "path": [{"t": 1800, "x": 67, "y": 2}, {"t": 7500, "x": 5, "y": 2}]},
+    {"type": "sprite", "id": "e5", "sprite": "invader", "color": "#3cff5a", "start": 2300,
+     "path": [{"t": 2300, "x": 67, "y": 0}, {"t": 8000, "x": 5, "y": 0}]},
+    {"type": "sprite", "id": "e6", "sprite": "invader", "color": "#ff3cc8", "start": 2800,
+     "path": [{"t": 2800, "x": 67, "y": 1}, {"t": 8500, "x": 5, "y": 1}]},
+    {"type": "sprite", "id": "e7", "sprite": "invader", "color": "#ffa000", "start": 3300,
+     "path": [{"t": 3300, "x": 67, "y": 2}, {"t": 9000, "x": 5, "y": 2}]},
+    {"type": "sprite", "id": "e8", "sprite": "invader", "color": "#7878ff", "start": 3800,
+     "path": [{"t": 3800, "x": 67, "y": 0}, {"t": 9500, "x": 5, "y": 0}]},
+
+    {"type": "sprite", "id": "boss", "sprite": "boss", "start": 5000, "hp": 8, "die_at": 8600, "death_flash": 350,
+     "path": [{"t": 5000, "x": 68, "y": 0}, {"t": 6500, "x": 55}],
+     "wobble": {"x": 1.5, "period": 1200},
+     "explosion": {"colors": ["#ff8000", "#ffd000", "#c800ff", "#ffffff"], "count": 40, "speed": 30, "life": 800}},
+
+    {"type": "sprite", "id": "ship", "sprite": "ship", "end": 9600,
+     "path": [{"t": 0, "x": -3, "y": 1}, {"t": 600, "x": 1}, {"t": 8900, "x": 1}, {"t": 9600, "x": 70}],
+     "ease": "smooth",
+     "track": {"targets": "all", "speed": 14}},
+
+    {"type": "gun", "shooter": "ship", "targets": "all", "start": 700, "end": 8800,
+     "every": 180, "speed": 70, "color": "#ffdc28", "trail": 2},
+
+    {"type": "text", "text": "ULTRA68", "start": 9700, "color_mode": "rainbow",
+     "reveal": "center", "reveal_ms": 700, "sparkle": 0.5}
+  ]
+}

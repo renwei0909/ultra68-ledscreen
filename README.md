@@ -4,6 +4,7 @@
 >
 > A Claude Code skill to design animations for the Dareu Ultra68 keyboard's 67×5 RGB LED matrix and write them straight to the device over USB HID. [English below](#english).
 
+![场景动画：太空大战](assets/space_battle_preview.gif)
 ![滚动彩虹文字](assets/hello_preview.gif)
 ![频谱灯效](assets/spectrum_preview.gif)
 ![吃豆人像素动画](assets/pacman_preview.gif)
@@ -16,6 +17,7 @@
 - **像素画和逐帧动画**：用 ASCII 文本绘制，可自定义调色板和每帧时长。
 - **图片 / GIF 转换**：自动缩放到 67×5。
 - **程序化灯效**：频谱、雨滴、星闪、正弦波、进度条、心电图、呼吸。
+- **场景动画**：用一个 JSON 描述多图层场景，包括精灵、运动路径、自动瞄准射击、血量、爆炸粒子、闪屏和文字，由渲染器模拟互动。AI 不用写代码就能做出复杂动画，见 [示例：太空大战](skills/ultra68-ledscreen/examples/space_battle.scene.json)。
 - **三种用法**：
   1. **USB 直接写入**，不需要浏览器
   2. 导出 UniHub 动画 JSON（`gmkb-dot-matrix-animation`），在官方驱动里导入
@@ -24,6 +26,8 @@
 在 Claude Code 里直接说话就行，例如：
 
 > 给我的 Ultra68 灯屏做一个滚动的 “GG WP”，彩虹色，直接写进键盘
+>
+> 做一段 12 秒的太空大战：星空背景，飞船自动追着打怪，怪物被打中会爆炸，中间出来一个大 Boss，Boss 死了全屏闪光，最后彩虹色的 ULTRA68 从中间展开
 
 ## 安装
 
@@ -61,6 +65,9 @@ python ultra68_write.py my_unihub_animation.json
 
 # 像素画
 python ledscreen.py -o out/pacman.gif art ../examples/pacman.txt --vcenter
+
+# 场景动画（太空大战）并直接写入
+python ledscreen.py --write -o out/battle.gif scene ../examples/space_battle.scene.json
 ```
 
 每次生成会输出：
@@ -101,6 +108,7 @@ python ledscreen.py -o out/pacman.gif art ../examples/pacman.txt --vcenter
 A Claude Code skill (plus standalone Python CLI) for the **Dareu Ultra68** keyboard's swappable 67×5 RGB LED matrix (335 LEDs).
 
 - Generate scrolling/static/blinking text (built-in 3×5 font), ASCII pixel art and frame animations, image/GIF conversion, and procedural effects (spectrum, rain, sparkle, wave, progress, heartbeat, breath).
+- **Declarative scenes**: describe layered animations in JSON (sprites, motion paths, auto-aiming guns, hit points, particle explosions, screen flashes, text). The renderer simulates the interactions, so an AI can build complex animations without writing code.
 - Write animations **directly to the screen over USB HID**, no browser needed, or export UniHub-compatible `gmkb-dot-matrix-animation` JSON.
 - Install: `pip install pillow hidapi`, then add this repo as a Claude Code plugin marketplace or copy `skills/ultra68-ledscreen` into `~/.claude/skills/`.
 - Protocol notes: [docs/protocol.md](docs/protocol.md).

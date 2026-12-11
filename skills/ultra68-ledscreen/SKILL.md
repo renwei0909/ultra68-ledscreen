@@ -1,6 +1,6 @@
 ---
 name: ultra68-ledscreen
-description: 为达尔优 Dareu Ultra68 键盘的 335 颗 LED 点阵灯屏（模块化 Fn 区灯屏）设计内容：滚动/静态/闪烁文字、像素画、逐帧动画、图片/GIF 转换、频谱/雨滴/心跳等程序化灯效，输出 UniHub 动画 JSON / 原生 GIF / 仿真预览，并能通过 USB HID 直接写入灯屏（不用开 UniHub）。用户提到 Ultra68、达尔优灯屏、点阵屏、键盘灯屏动画、UniHub 灯屏时使用。
+description: 为达尔优 Dareu Ultra68 键盘的 335 颗 LED 点阵灯屏（模块化 Fn 区灯屏）设计内容：滚动/静态/闪烁文字、像素画、逐帧动画、图片/GIF 转换、频谱/雨滴/心跳等程序化灯效，以及用 JSON 描述的多图层场景动画（精灵、运动路径、射击、爆炸、闪屏），输出 UniHub 动画 JSON / 原生 GIF / 仿真预览，并能通过 USB HID 直接写入灯屏（不用开 UniHub）。用户提到 Ultra68、达尔优灯屏、点阵屏、键盘灯屏动画、UniHub 灯屏时使用。
 ---
 
 # 达尔优 Ultra68 灯屏设计
@@ -37,6 +37,7 @@ python scripts/ledscreen.py [--width W --height H --fps N --scale S] [--write [-
 - `art file.txt`：ASCII 像素画或逐帧动画。可选 `--hcenter --vcenter`。
 - `image pic.png|gif`：图片或 GIF 缩放到屏幕尺寸。`--fit contain|cover|stretch`，`--threshold 0-255`，`--mono "#hex"`（单色化），`--invert`。
 - `effect NAME`：程序化灯效：`spectrum`（频谱）、`rain`（雨滴）、`sparkle`（星闪）、`wave`（正弦波，可配 `--period`）、`progress`（进度条）、`heartbeat`（心电图）、`breath`（呼吸）。可配 `--frames`、`--seed`。
+- `scene file.json`：**复杂动画用这个**。用 JSON 描述多图层场景，包括精灵、运动路径、自动瞄准射击、命中/血量/爆炸、闪屏和文字，由 skill 负责模拟和渲染，不需要写代码。格式见下文「场景描述格式」。
 - `info`：显示当前尺寸配置和可用字形。
 
 颜色参数（text、effect 可用）：`--color "#hex"`（写两次就是渐变的起点和终点），`--color-mode solid|rainbow|gradient|cycle|random`。
@@ -57,6 +58,52 @@ YYY..
 ...
 ```
 `.` 或空格表示灭。内置颜色：`# W` 白，`R` 红，`G` 绿，`B` 蓝，`Y` 黄，`C` 青，`M` 品红，`O` 橙，`P` 紫，`K` 粉。示例见 `examples/pacman.txt`。
+
+### 场景描述格式（`scene`）
+
+只要需求里有**多个元素同时出现、东西在移动、或者有互动（射击、爆炸）**，就用场景，不要逐帧手画，也不要自己写程序。完整示例见 `examples/space_battle.scene.json`（星空、飞船追踪瞄准、8 只怪物、Boss 战、闪屏、彩虹文字）。
+
+```jsonc
+{
+  "duration": 12000,            // 总时长 ms（必填）。帧数 = duration/1000*fps，不要超过 255
+  "fps": 20,                    // 默认 20（每帧 50 ms）
+  "background": "#000000",      // 可选，默认不亮
+  "seed": 1,                    // 随机种子（粒子、闪光）
+  "sprites": {                  // 可复用的像素图案，写法同 ASCII 像素画
+    "ship":  {"art": ["#..", "##W", "#.."], "palette": {"#": "#00dcff"}},
+    "alien": {"frames": [[".#.", "###", "#.#"], [".#.", "###", ".#."]], "frame_ms": 200}
+  },
+  "layers": [ ... ]             // 按顺序从底往上画
+}
+```
+
+坐标：x 取 0–66，从左到右；y 取 0–4，从上到下；精灵按左上角定位。时间都是**整个场景的绝对毫秒数**。坐标可以是小数，也可以在屏幕外（比如 x=68 表示从右边飞进来）。
+
+| type | 用途 | 主要字段 |
+|---|---|---|
+| `starfield` | 向左飘的星空 | `count` `speed:[慢,快]`（像素/秒） `color` `start` `end` |
+| `sprite` | 一个精灵实例 | `id` `sprite` `color`（替换 `#` 的颜色） `palette` `start` `end` `x` `y` 或 `path:[{t,x,y}]` `ease: linear/smooth/step` `wobble:{x,y,period}` `track:{targets,speed}` `hp` `die_at` `explosion:{colors,count,speed,life}` `death_flash`（ms） `blink`（ms） |
+| `gun` | 自动射击 | `shooter`（精灵 id） `targets`（`"all"` 或 id 列表） `start` `end` `every`（ms） `speed`（像素/秒） `color` `trail` `damage` `muzzle:[dx,dy]` |
+| `text` | 文字 | `text` `start` `end` `x`（数字或 `center`/`left`/`right`） `y` 或 `path` `color` `colors` `color_mode: solid/rainbow/gradient/cycle` `reveal: none/left/right/center` `reveal_ms` `blink` `sparkle`（0–1） |
+| `burst` | 定时爆炸的粒子 | `t` `x` `y`，或者 `at:[{t,x,y},...]`；`colors` `count` `speed` `life` |
+| `flash` | 全屏闪光 | `t` `duration` `color` `strength`（0–1） |
+| `rect` | 实心矩形 | `x` `y` `w` `h` `color` `start` `end` |
+| `effect` | 叠加预设灯效 | `name`（spectrum/rain/sparkle/wave/progress/heartbeat/breath） `start` `end` `color_mode` `colors` |
+
+所有图层都可以设 `blend: "over"`（默认，覆盖）或 `"add"`（叠加发光；星空默认用 add）。
+
+互动规则（由渲染器模拟）：
+- `gun` 每隔 `every` 毫秒，朝最近一个可见、并且在射手前方的目标开一枪。子弹会**自动追踪**目标，目标活着就一定能打中。
+- 每次命中，目标 `hp` 减 `damage`，精灵闪一下白光；`hp` 减到 0 就爆炸消失（爆炸颜色默认取精灵自己的颜色）；如果设了 `death_flash`，还会全屏闪一下。
+- `die_at`：到这个时间如果目标还活着，就强制爆炸。**剧情要求某个东西必须在某个时间点死掉时（比如 Boss），一定要设这个字段**，因为命中次数很难精确预估。
+- `track`：精灵会在 y 方向上自动对准最近的目标，x 方向仍然按 `path` 走。
+- 没写 `end` 的精灵会一直停在路径终点，飞出屏幕就看不见了。
+
+写场景时的建议：
+- 5 行高的精灵最多 3×3（小怪）或 7×5（Boss）。
+- 怪物错开出场时间和所在行（y），画面才热闹。
+- 剧情分几段，用 `start`/`end` 和 `die_at` 卡住时间。结尾留 2 秒左右给文字。
+- 先渲染，**看 `_preview.png`**；有问题再生成一张按时间抽帧的拼图，检查关键时刻。
 
 ### 直接写入灯屏：`scripts/ultra68_write.py`
 
@@ -83,7 +130,7 @@ python scripts/ultra68_write.py 67x5.gif              # 已经是 67x5 的 GIF/P
 
 1. 搞清用户想要什么：文字/图案/动画/灯效、配色、静态还是动态、速度。需求模糊时先按合理默认值做一版，不要反复追问。
 2. 输出放在用户的工作目录（例如 `./ultra68/<名字>.gif`），不要放临时目录。
-3. 像素画要自己手写 ASCII 文件：每帧最多 5 行、67 列；要在 5 行内画清楚，就多用剪影和高对比色。
+3. 选工具：单纯的文字或灯效用对应的子命令；有好几个元素、有运动或有互动时，写场景 JSON。像素画（单帧或少量帧）手写 ASCII 文件：每帧最多 5 行、67 列，多用剪影和高对比色。
 4. 生成后**一定用 Read 看 `_preview.png`** 检查：有没有被裁掉、看不看得清、颜色对不对，有问题就改了再生成。
 5. 把仿真预览发给用户。用户要上键盘时：如果说了直接写，就运行 `ultra68_write.py X.json`；否则告诉用户 UniHub 的导入方法。
 6. 帧数不宜太多：滚动长文字时用 `--speed 2`，或者降低 `--fps`。

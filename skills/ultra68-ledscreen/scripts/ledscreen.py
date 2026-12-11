@@ -481,6 +481,8 @@ def main():
     e.add_argument("--seed", type=int, default=1)
     colour_args(e)
 
+    sc = sub.add_parser("scene", help="render a declarative scene JSON (layers, sprites, guns, bursts, text)")
+    sc.add_argument("file")
     sub.add_parser("info", help="show screen config and available glyphs")
 
     a = p.parse_args()
@@ -496,6 +498,10 @@ def main():
         frames, durs = cmd_art(a, W, H)
     elif a.cmd == "image":
         frames, durs = cmd_image(a, W, H)
+    elif a.cmd == "scene":
+        sys.path.insert(0, HERE)
+        import scene as scene_mod
+        frames, durs = scene_mod.cmd_scene(a, W, H)
     else:
         frames = cmd_effect(a, W, H)
     write_outputs(frames, W, H, a.out, a.fps, cfg["off_color"], a.scale, durs)
