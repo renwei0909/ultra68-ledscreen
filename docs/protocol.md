@@ -63,8 +63,8 @@ packet 14: AA 41 00 0E 00 0F 00 00 …
 
 - UniHub applies a colour calibration on the PC before sending (e.g. white became `BB AD FF`).
   The device takes the bytes as they are.
-- The frame count field has only been seen below 256, so little endian is inferred from
-  the layout rather than observed.
+- Verified on hardware up to 240 frames (59 packets). The frame count field has only been
+  seen below 256, so little endian is inferred from the layout rather than observed.
 - UniHub's keyboard interface (`369B:02B1`, usage page `0xFF60`) polls with `F2 11 FF`.
   It is not involved in screen uploads.
 

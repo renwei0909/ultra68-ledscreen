@@ -114,7 +114,7 @@ python scripts/ultra68_write.py X.json                # ledscreen 生成的帧�
 python scripts/ultra68_write.py anim.unihub.json      # UniHub 动画 JSON
 python scripts/ultra68_write.py 67x5.gif              # 已经是 67x5 的 GIF/PNG
   --frame-ms 100        强制指定帧时长
-  --max-frames 255      帧数上限（只在真机上验证过 255 帧以内）
+  --max-frames 255      帧数上限（真机实测 240 帧可以完整播放；超过 255 帧没验证过）
   --gain 0.73,0.68,1    按 R,G,B 分别缩放亮度（直写时不会套用 UniHub 的校色）
   --dry-run out.bin     只生成数据包写到文件，不写设备
 ```
