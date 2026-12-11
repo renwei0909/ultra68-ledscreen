@@ -1,0 +1,62 @@
+{
+  "duration": 12000,
+  "fps": 20,
+  "seed": 7,
+  "sprites": {
+    "hero": {
+      "frames": [
+        ["HH..", "HO.S", "BBS.", ".B..", "B.B."],
+        ["HH..", "HO.S", "BBS.", ".B..", ".B.."]
+      ],
+      "frame_ms": 150,
+      "palette": {"H": "#00d8ff", "O": "#ffd0a8", "B": "#2050ff", "S": "#e8f0ff"}
+    },
+    "rival": {
+      "frames": [
+        ["..HH", "S.OH", ".SBB", "..B.", ".B.B"],
+        ["..HH", "S.OH", ".SBB", "..B.", "..B."]
+      ],
+      "frame_ms": 150,
+      "palette": {"H": "#ff2848", "O": "#ffd0a8", "B": "#601020", "S": "#e8f0ff"}
+    }
+  },
+  "layers": [
+    {"type": "scroll", "y": 0, "pattern": "##.............", "color": "#303848", "speed": 90, "end": 3500},
+    {"type": "scroll", "y": 2, "pattern": "###.................", "color": "#303848", "speed": 140, "end": 3500},
+    {"type": "scroll", "y": 4, "pattern": "#..........", "color": "#303848", "speed": 110, "end": 3500},
+    {"type": "scroll", "y": 1, "pattern": "####..........", "color": "#3a4060", "speed": 160, "start": 5900, "end": 6700},
+    {"type": "scroll", "y": 3, "pattern": "###...........", "color": "#3a4060", "speed": 180, "start": 5900, "end": 6700},
+
+    {"type": "starfield", "count": 9, "speed": [2, 6], "color": "#ff8cc8", "start": 7600, "seed": 3},
+
+    {"type": "sprite", "id": "rival", "sprite": "rival", "hp": 18, "die_at": 6700, "death_flash": 450,
+     "ease": "smooth",
+     "path": [{"t": 0, "x": 68, "y": 0}, {"t": 1500, "x": 31}, {"t": 1900, "x": 48},
+              {"t": 2600, "x": 48}, {"t": 3000, "x": 31}, {"t": 3400, "x": 50}],
+     "explosion": {"colors": ["#ff2848", "#ffd000", "#ffffff", "#ff8cc8"], "count": 34, "speed": 26, "life": 900}},
+
+    {"type": "sprite", "id": "hero", "sprite": "hero", "ease": "smooth",
+     "path": [{"t": 0, "x": -5, "y": 0}, {"t": 1500, "x": 27}, {"t": 1900, "x": 10},
+              {"t": 2600, "x": 10}, {"t": 3000, "x": 27}, {"t": 3400, "x": 8}],
+     "flash_at": [4300, 4800, 5200, 5500, 5700], "flash_ms": 150},
+
+    {"type": "burst", "colors": ["#ffffff", "#fff080", "#80e0ff"], "count": 22, "speed": 28, "life": 450,
+     "at": [{"t": 1500, "x": 31, "y": 1}, {"t": 3000, "x": 31, "y": 1}]},
+    {"type": "flash", "t": 1500, "duration": 200, "color": "#ffffff", "strength": 0.3},
+    {"type": "flash", "t": 3000, "duration": 200, "color": "#ffffff", "strength": 0.3},
+
+    {"type": "burst", "colors": ["#ffd000", "#00d8ff", "#ffffff"], "count": 10, "speed": 9, "life": 450,
+     "at": [{"t": 4300, "x": 9, "y": 2}, {"t": 4800, "x": 9, "y": 2}, {"t": 5200, "x": 9, "y": 2},
+            {"t": 5500, "x": 9, "y": 2}, {"t": 5700, "x": 9, "y": 2}]},
+
+    {"type": "gun", "shooter": "hero", "targets": ["rival"], "style": "beam", "start": 6000, "end": 6700,
+     "every": 100, "beam_ms": 130, "color": "#40b8ff", "muzzle": [4, 1]},
+    {"type": "gun", "shooter": "hero", "targets": ["rival"], "style": "beam", "start": 6000, "end": 6700,
+     "every": 100, "beam_ms": 130, "color": "#ffffff", "muzzle": [4, 2]},
+    {"type": "gun", "shooter": "hero", "targets": ["rival"], "style": "beam", "start": 6000, "end": 6700,
+     "every": 100, "beam_ms": 130, "color": "#40b8ff", "muzzle": [4, 3]},
+
+    {"type": "text", "text": "K.O.", "start": 7400, "x": 30, "color": "#ff3060",
+     "blink": 250, "blink_count": 3, "sparkle": 0.2}
+  ]
+}

@@ -4,6 +4,7 @@
 >
 > A Claude Code skill to design animations for the Dareu Ultra68 keyboard's 67×5 RGB LED matrix and write them straight to the device over USB HID. [English below](#english).
 
+![场景动画：动漫剑士对决](assets/anime_duel_preview.gif)
 ![场景动画：太空大战](assets/space_battle_preview.gif)
 ![滚动彩虹文字](assets/hello_preview.gif)
 ![频谱灯效](assets/spectrum_preview.gif)
@@ -17,7 +18,7 @@
 - **像素画和逐帧动画**：用 ASCII 文本绘制，可自定义调色板和每帧时长。
 - **图片 / GIF 转换**：自动缩放到 67×5。
 - **程序化灯效**：频谱、雨滴、星闪、正弦波、进度条、心电图、呼吸。
-- **场景动画**：用一个 JSON 描述多图层场景，包括精灵、运动路径、自动瞄准射击、血量、爆炸粒子、闪屏和文字，由渲染器模拟互动。AI 不用写代码就能做出复杂动画，见 [示例：太空大战](skills/ultra68-ledscreen/examples/space_battle.scene.json)。
+- **场景动画**：用一个 JSON 描述多图层场景，包括精灵、运动路径、自动瞄准射击、血量、爆炸粒子、闪屏和文字，由渲染器模拟互动。AI 不用写代码就能做出复杂动画，示例有：[太空大战](skills/ultra68-ledscreen/examples/space_battle.scene.json)、[动漫剑士对决](skills/ultra68-ledscreen/examples/anime_duel.scene.json)、[赛车](skills/ultra68-ledscreen/examples/race.scene.json)、[工厂流水线](skills/ultra68-ledscreen/examples/factory.scene.json)。
 - **三种用法**：
   1. **USB 直接写入**，不需要浏览器
   2. 导出 UniHub 动画 JSON（`gmkb-dot-matrix-animation`），在官方驱动里导入
