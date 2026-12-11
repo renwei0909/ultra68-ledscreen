@@ -1,0 +1,14 @@
+; 示例：吃豆人张嘴/闭嘴 2 帧。'.' 为灭，字母颜色由 palette 定义
+palette: Y=#ffd000 D=#ffffff
+fps: 4
+.YYY.
+YYY..
+YY.....D...D...D...D
+YYY..
+.YYY.
+---
+.YYY.
+YYYYY
+YYYYY..D...D...D...D
+YYYYY
+.YYY.

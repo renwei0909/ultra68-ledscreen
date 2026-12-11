@@ -1,0 +1,7 @@
+{
+  "name": "ultra68-ledscreen",
+  "version": "0.1.0",
+  "description": "Design animations for the Dareu Ultra68 67x5 RGB LED screen and write them directly over USB HID.",
+  "license": "MIT",
+  "keywords": ["keyboard", "led-matrix", "dareu", "ultra68", "hid"]
+}

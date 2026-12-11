@@ -1,0 +1,7 @@
+{
+  "_note": "Ultra68 灯屏：67 x 5 RGB，335 颗 LED（UniHub 设备信息已确认，灯屏固件 1.18）。",
+  "width": 67,
+  "height": 5,
+  "fps": 10,
+  "off_color": "#1a1a1a"
+}

@@ -1,0 +1,11 @@
+{
+  "name": "ultra68-ledscreen",
+  "owner": { "name": "renwei0909" },
+  "plugins": [
+    {
+      "name": "ultra68-ledscreen",
+      "source": "./",
+      "description": "Design animations for the Dareu Ultra68 LED screen and write them over USB."
+    }
+  ]
+}
