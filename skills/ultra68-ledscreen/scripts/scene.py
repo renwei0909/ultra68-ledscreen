@@ -23,7 +23,7 @@ LAYER_KEYS = {
     "starfield": {"count", "speed", "color", "start", "end", "seed", "blend"},
     "sprite": {"id", "sprite", "color", "palette", "start", "end", "x", "y", "path", "ease", "wobble",
                "track", "hp", "die_at", "explosion", "death_flash", "blink", "blink_start", "blink_end",
-               "blink_count", "collide", "follow", "flash_at", "flash_ms", "blend"},
+               "blink_count", "collide", "follow", "flash_at", "flash_ms", "flip", "pose", "blend"},
     "gun": {"shooter", "muzzle", "targets", "start", "end", "every", "speed", "color", "trail",
             "damage", "style", "beam_ms", "blend"},
     "text": {"text", "start", "end", "x", "y", "path", "ease", "color", "colors", "color_mode",
@@ -150,8 +150,24 @@ def render(scene, W=67, H=5):
             raise SceneError(f"sprites.{name}: needs 'art' (list of strings) or 'frames'")
         pal = dict(DEFAULT_PAL)
         pal.update(d.get("palette", {}))
-        lib[name] = {"frames": frames, "frame_ms": d.get("frame_ms", 200), "pal": pal,
-                     "w": max(len(r) for r in frames[0]), "h": len(frames[0])}
+        fms = d.get("frame_ms", 200)
+        if isinstance(fms, list):
+            if len(fms) != len(frames):
+                raise SceneError(f"sprites.{name}: frame_ms list has {len(fms)} entries for {len(frames)} frames")
+        else:
+            fms = [fms] * len(frames)
+        w = max(len(r) for f in frames for r in f)
+        frames = [[r.ljust(w, ".") for r in f] for f in frames]
+        lib[name] = {"frames": frames, "frame_ms": fms, "cycle": sum(fms), "pal": pal,
+                     "w": w, "h": max(len(f) for f in frames)}
+
+    def frame_at(d, t):
+        k = t % d["cycle"] if d["cycle"] > 0 else 0
+        for fr, ms in zip(d["frames"], d["frame_ms"]):
+            if k < ms:
+                return fr
+            k -= ms
+        return d["frames"][-1]
 
     layers = scene.get("layers") or []
     sprites, guns, shots, particles, flashes, bursts = {}, [], [], [], [], []
@@ -168,17 +184,25 @@ def render(scene, W=67, H=5):
         if typ == "sprite":
             if L.get("sprite") not in lib:
                 raise SceneError(f"{where}: sprite {L.get('sprite')!r} not defined in 'sprites'")
+            poses = sorted(L.get("pose") or [], key=lambda p: p.get("t", 0))
+            for p in poses:
+                if p.get("sprite") not in lib:
+                    raise SceneError(f"{where}: pose sprite {p.get('sprite')!r} not defined in 'sprites'")
             sid = L.get("id") or f"sprite{i}"
             if sid in sprites:
                 raise SceneError(f"{where}: duplicate id {sid!r}")
             d = lib[L["sprite"]]
-            pal = dict(d["pal"])
-            pal.update(L.get("palette", {}))
-            if "color" in L:
-                pal["#"] = L["color"]
-            pal = {k: rgb(v, where) for k, v in pal.items()}
+
+            def layer_pal(dd, L=L, where=where):
+                pp = dict(dd["pal"])
+                pp.update(L.get("palette", {}))
+                if "color" in L:
+                    pp["#"] = L["color"]
+                return {k: rgb(v, where) for k, v in pp.items()}
+            pal = layer_pal(d)
+            pose_pals = [layer_pal(lib[p["sprite"]]) for p in poses]
             path = static_or_path(L, where)
-            sprites[sid] = {"L": L, "d": d, "pal": pal, "path": path, "where": where, "idx": i,
+            sprites[sid] = {"L": L, "d": d, "d0": d, "pal0": pal, "poses": list(zip(poses, pose_pals)), "pose_t": L.get("start", 0), "pal": pal, "path": path, "where": where, "idx": i,
                             "hp": L.get("hp", 1), "alive": True, "hit_until": -1, "flash_from": 0, "flash_until": -1,
                             "start": L.get("start", 0), "end": L.get("end", float("inf")),
                             "x": path.at(0)[0], "y": path.at(0)[1], "ty": None}
@@ -270,6 +294,11 @@ def render(scene, W=67, H=5):
     frames = []
     for fi in range(n):
         t = fi * dt
+        for s in sprites.values():
+            s["d"], s["pal"], s["pose_t"] = s["d0"], s["pal0"], s["start"]
+            for p, pp in s["poses"]:
+                if t >= p.get("t", 0):
+                    s["d"], s["pal"], s["pose_t"] = lib[p["sprite"]], pp, p.get("t", 0)
         sec = dt / 1000.0
 
         # 1. sprite motion (followers last, so they see their leader's new position)
@@ -423,7 +452,9 @@ def render(scene, W=67, H=5):
                 if blink_off(L, t, s["start"]):
                     continue
                 d = s["d"]
-                fr = d["frames"][int(t // d["frame_ms"]) % len(d["frames"])]
+                fr = frame_at(d, t - s["pose_t"])
+                if L.get("flip"):
+                    fr = [row[::-1] for row in fr]
                 white = t < s["hit_until"] or (t < s["flash_until"] and int((t - s["flash_from"]) // 100) % 2 == 0)
                 bx, by = math.floor(s["x"] + 0.5), math.floor(s["y"] + 0.5)
                 for r, row in enumerate(fr):

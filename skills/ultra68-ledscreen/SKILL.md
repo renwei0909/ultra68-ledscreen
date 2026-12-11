@@ -66,6 +66,7 @@ YYY..
 只要需求里有**多个元素同时出现、东西在移动、或者有互动（射击、爆炸）**，就用场景，不要逐帧手画，也不要自己写程序。完整示例：
 - `examples/space_battle.scene.json`：星空、飞船追踪瞄准、8 只怪物、Boss 战、闪屏、彩虹文字。
 - `examples/race.scene.json`：滚动路标线、三车道变道躲障碍、真实碰撞（车闪烁、障碍爆炸）、黑白格终点线、烟花、WIN!。
+- `examples/cat_love.scene.json`：两只谈恋爱的小猫（猫头）。展示 `flip`（白猫是橘猫的镜像）、`pose`（普通眼 → 爱心眼 → 闭眼）、`frame_ms` 列表（眨眼）、跳动的爱心。
 - `examples/anime_duel.scene.json`：动漫风剑士对决。速度线、两人冲锋拼刀（火花 + 闪光 + 击退）、蓄力光环（`flash_at` + 粒子）、三层能量光束（3 个 `gun` 用不同的 `muzzle`）、击败后 K.O. 闪烁、樱花飘落（粉色 `starfield`）。
 - `examples/factory.scene.json`：滚动传送带、机械爪抓起货物并带走（`follow`）、被抓时闪白（`flash_at`）、激光光束击碎坏货物（`style: beam`）、DONE 闪三次（`blink_count`）。
 
@@ -77,7 +78,9 @@ YYY..
   "seed": 1,                    // 随机种子（粒子、闪光）
   "sprites": {                  // 可复用的像素图案，写法同 ASCII 像素画
     "ship":  {"art": ["#..", "##W", "#.."], "palette": {"#": "#00dcff"}},
-    "alien": {"frames": [[".#.", "###", "#.#"], [".#.", "###", ".#."]], "frame_ms": 200}
+    "alien": {"frames": [[".#.", "###", "#.#"], [".#.", "###", ".#."]], "frame_ms": 200},
+    "cat":   {"frames": [[".#.#.", ".###.", ".E#E."], [".#.#.", ".###.", ".###."]],
+              "frame_ms": [1500, 150], "palette": {"E": "#000000"}}   // 每帧时长不同：睁眼 1.5 秒、闭眼 0.15 秒 = 眨眼
   },
   "layers": [ ... ]             // 按顺序从底往上画
 }
@@ -95,7 +98,7 @@ YYY..
 | type | 用途 | 主要字段 |
 |---|---|---|
 | `starfield` | 向左飘的星空 | `count` `speed:[慢,快]`（像素/秒） `color` `start` `end` |
-| `sprite` | 一个精灵实例 | `id` `sprite` `color`（替换 `#` 的颜色） `palette` `start` `end` `x` `y` 或 `path:[{t,x,y}]` `ease: linear/smooth/step` `wobble:{x,y,period}` `track:{targets,speed}` `hp` `die_at` `explosion:{colors,count,speed,life}` `death_flash`（ms） `blink`（ms） `blink_start` `blink_end` `blink_count` `collide:{with,self,other,flash_ms,screen_flash,flash_color}` `follow:{id,dx,dy,start,end}` `flash_at:[ms,...]` `flash_ms` |
+| `sprite` | 一个精灵实例 | `id` `sprite` `color`（替换 `#` 的颜色） `palette` `start` `end` `x` `y` 或 `path:[{t,x,y}]` `ease: linear/smooth/step` `wobble:{x,y,period}` `track:{targets,speed}` `hp` `die_at` `explosion:{colors,count,speed,life}` `death_flash`（ms） `blink`（ms） `blink_start` `blink_end` `blink_count` `collide:{with,self,other,flash_ms,screen_flash,flash_color}` `follow:{id,dx,dy,start,end}` `flash_at:[ms,...]` `flash_ms` `flip` `pose:[{t,sprite},...]` |
 | `gun` | 自动射击（只向右，也就是 +x 方向） | `shooter`（精灵 id） `targets`（`"all"` 或 id 列表） `start` `end` `every`（ms） `damage` `color` `muzzle:[dx,dy]`（相对射手左上角，默认是射手右边缘的中间）；子弹模式：`speed`（像素/秒） `trail`（子弹后面拖几个渐暗的像素，默认 2）；光束模式：`style: "beam"` `beam_ms`（光束显示多久，默认 120） |
 | `text` | 文字 | `text` `start` `end` `x`（数字或 `center`/`left`/`right`） `y` 或 `path` `color` `colors` `color_mode: solid/rainbow/gradient/cycle` `reveal: none/left/right/center` `reveal_ms` `blink` `blink_start` `blink_end` `blink_count` `sparkle`（0–1） |
 | `burst` | 定时爆炸的粒子 | `t` `x` `y`，或者 `at:[{t,x,y},...]`；`colors` `count` `speed` `life` |
@@ -114,12 +117,20 @@ YYY..
 - `collide`（写在会撞的那个精灵上）：和 `with` 里列出的精灵（或 `"all"`）的**外框矩形**（像素画的整个宽×高，`.` 也算在内）在格子上重叠时触发，每一对只触发一次。`self` 和 `other` 分别决定自己和对方的结果：`"flash"`（白光闪烁 `flash_ms` 毫秒，默认 600）、`"die"`（爆炸消失）或 `"none"`。默认自己闪、对方爆炸。`screen_flash`（ms）会再加一次全屏闪光，颜色由 `flash_color` 指定，默认橙色。只要两个精灵真的走到同一格就会撞上，不用自己算时间；想让它躲开，就让 `path` 在相遇之前换行。
 - `blink`（精灵和文字都能用）：按 `blink` 毫秒的间隔先亮后灭，从 `blink_start` 开始（默认是该图层的 `start`），到 `blink_end` 结束（默认一直闪）。`blink_count: 3` 表示「闪 3 次后常亮」。间隔最好是帧时长（默认 50 ms）的整数倍，比如 100、150、200、300。
 - `follow: {"id": "claw", "dx": 1, "dy": 2, "start": 4200}`：从 `start` 开始，这个精灵的位置 = 被跟随精灵的位置 + (dx, dy)，在这之前仍然按自己的 `path` 走。用于抓起、搭载、挂件等「跟着另一个东西走」的效果，不用手动对齐两条路径。
+- `flip: true`：左右镜像，同一个精灵画成朝另一边。两个角色面对面时，只画一个朝右的，另一个加 `flip`。
+- `pose: [{"t": 3600, "sprite": "cat_love"}, {"t": 6000, "sprite": "cat_happy"}]`：到时间就换成另一个精灵（换表情、换姿势，比如走路→坐下），位置、路径、`id` 都不变。每次切换后，新精灵的帧动画从第一帧重新开始。不用再为每个状态拆一个图层、手动对齐路径。
+- 精灵的 `frame_ms` 可以是列表，给每一帧单独设时长，例如 `[1500, 150]` 就是眨眼，不用把同一帧复制好几遍。
 - `flash_at: [4200]`：在指定时刻让精灵闪白光，持续 `flash_ms`（默认 300）。适合「被抓住、被选中时闪一下」这类有剧本的事件。
 - 粒子（爆炸、`burst`）始终画在所有图层的最上面。它们在水平方向扩散约 `speed × life/1000` 像素，垂直方向只有水平的一半左右；放在文字附近的烟花要和文字错开位置或时间。
 - 没写 `end` 的精灵会一直停在路径终点，飞出屏幕就看不见了。
 
 写场景时的建议：
 - 5 行高的精灵最多 3×3（小怪）或 7×5（Boss）；人物可以做成 4×5：头发 1–2 行、脸、身体、腿，再用两帧交替画腿，就能做出跑步动作。
+- **动物和可爱角色，只画头最好认。**5 行全给脸：耳朵、眼睛、鼻子、腮红、胡须都放得下，还能做表情。实测：正脸全身的猫只有 5×6，看起来像一个方块；侧身全身的猫，靠尖耳朵、翘尾巴、四条腿也能认出来，但做不了表情。猫头参考（9×5）：`[".#.....#.", ".#######.", ".#E###E#.", "W#B#N#B#W", ".W#####W."]`，E 眼睛、N 鼻子、B 腮红、W 灰色胡须。
+- 表情用 `pose` 切换：普通眼 → 爱心眼（眼睛换成粉色）→ 闭眼（眼睛位置画成脸的颜色）。眨眼用 `frame_ms` 列表。
+- 黑色（`#000000`）的眼睛在 LED 上就是一个不亮的点，放在亮色的脸上很清楚；但脸是暗色时就看不见了，要换成亮色的眼睛。
+- 深灰、深色的角色在黑背景上会发闷，看不清。主角用亮色（橘、白、亮蓝等）。
+- 两个角色靠在一起时，中间至少留 1 列空隙，不然轮廓会连成一片。
 - 动漫和战斗效果的做法：速度线用几条不同速度的暗色 `scroll`；冲击用 `burst` + 短而弱的 `flash`（strength 0.3）；粗光束用多个 `gun`，`style: "beam"`，`muzzle` 的 dy 各不相同；花瓣、雪花用彩色 `starfield`。
 - 不要复刻现有动漫、游戏的角色或画面，用原创角色和通用的表现手法。
 - 怪物错开出场时间和所在行（y），画面才热闹。

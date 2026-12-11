@@ -1,0 +1,55 @@
+{
+  "duration": 11000,
+  "fps": 20,
+  "seed": 5,
+  "sprites": {
+    "cat": {
+      "frames": [
+        [".#.....#.", ".#######.", ".#E###E#.", "W#B#N#B#W", ".W#####W."],
+        [".#.....#.", ".#######.", ".#######.", "W#B#N#B#W", ".W#####W."]
+      ],
+      "frame_ms": [1500, 150],
+      "palette": {"E": "#000000", "N": "#ff4f9a", "B": "#ff8ab8", "W": "#a0a0a0"}
+    },
+    "cat_love": {
+      "frames": [
+        [".#.....#.", ".#######.", ".#L###L#.", "W#B#N#B#W", ".W#####W."],
+        [".#.....#.", ".#######.", ".#######.", "W#B#N#B#W", ".W#####W."]
+      ],
+      "frame_ms": [1200, 150],
+      "palette": {"L": "#ff1f6a", "N": "#ff4f9a", "B": "#ff8ab8", "W": "#a0a0a0"}
+    },
+    "cat_happy": {
+      "art": [".#.....#.", ".#######.", ".#######.", "W#B#N#B#W", ".W#####W."],
+      "palette": {"N": "#ff4f9a", "B": "#ff8ab8", "W": "#a0a0a0"}
+    },
+    "heart": {
+      "frames": [[".##.##.", "#######", ".#####.", "..###..", "...#..."],
+                 [".......", ".##.##.", ".#####.", "..###..", "...#..."]],
+      "frame_ms": 350
+    }
+  },
+  "layers": [
+    {"type": "starfield", "count": 6, "speed": [0.3, 1], "color": "#7060e0", "seed": 2},
+
+    {"type": "sprite", "id": "orange", "sprite": "cat", "color": "#ff8a20", "ease": "smooth",
+     "path": [{"t": 0, "x": -10, "y": 0}, {"t": 2000, "x": 14}, {"t": 5000, "x": 14}, {"t": 6000, "x": 24}],
+     "pose": [{"t": 3600, "sprite": "cat_love"}, {"t": 6000, "sprite": "cat_happy"}, {"t": 7600, "sprite": "cat_love"}]},
+
+    {"type": "sprite", "id": "white", "sprite": "cat", "color": "#f4f4f4", "flip": true, "ease": "smooth",
+     "path": [{"t": 0, "x": 67, "y": 0}, {"t": 2000, "x": 44}, {"t": 5000, "x": 44}, {"t": 6000, "x": 34}],
+     "pose": [{"t": 3700, "sprite": "cat_love"}, {"t": 6000, "sprite": "cat_happy"}, {"t": 7700, "sprite": "cat_love"}]},
+
+    {"type": "burst", "colors": ["#ff3c8c", "#ff9ac8"], "count": 12, "speed": 10, "life": 500,
+     "at": [{"t": 3400, "x": 33, "y": 2}]},
+    {"type": "sprite", "sprite": "heart", "color": "#ff3c8c", "start": 3400, "end": 5000, "x": 30, "y": 0},
+    {"type": "burst", "colors": ["#ff3c8c", "#ff9ac8", "#ffffff"], "count": 16, "speed": 16, "life": 600,
+     "at": [{"t": 5000, "x": 33, "y": 2}, {"t": 6000, "x": 33, "y": 2}]},
+    {"type": "flash", "t": 6000, "duration": 250, "color": "#ff3c8c", "strength": 0.2},
+
+    {"type": "burst", "colors": ["#ff3c8c", "#ff9ac8"], "count": 10, "speed": 9, "life": 500,
+     "at": [{"t": 7600, "x": 17, "y": 2}, {"t": 7900, "x": 49, "y": 2}]},
+    {"type": "sprite", "sprite": "heart", "color": "#ff3c8c", "start": 7600, "x": 14, "y": 0},
+    {"type": "sprite", "sprite": "heart", "color": "#ff3c8c", "start": 7900, "x": 46, "y": 0}
+  ]
+}
